@@ -1,0 +1,561 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  fullName     String
+  designation  String
+  passwordHash String
+  roleCode     String   // SUPER_ADMIN | COE_ADMIN | SCHOOL_COORDINATOR
+  schoolId     String?
+  departmentId String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  school     AcademicSchool? @relation(fields: [schoolId], references: [id])
+  department Department?     @relation(fields: [departmentId], references: [id])
+  sessions   UserSession[]
+  auditLogs  AuditLog[]
+
+  @@index([roleCode])
+  @@index([schoolId])
+}
+
+model UserSession {
+  id        String   @id @default(uuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AcademicSchool {
+  id        String   @id @default(uuid())
+  code      String   @unique
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  departments Department[]
+  programmes  Programme[]
+  students    Student[]
+  users       User[]
+}
+
+model Department {
+  id        String   @id @default(uuid())
+  schoolId  String
+  code      String
+  name      String
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  school     AcademicSchool @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  programmes Programme[]
+  students   Student[]
+  users      User[]
+
+  @@unique([schoolId, code])
+}
+
+model Programme {
+  id           String   @id @default(uuid())
+  schoolId     String
+  departmentId String?
+  code         String   @unique
+  name         String
+  level        String   @default("UG") // DIPLOMA | UG | PG | CERTIFICATE | DOCTORAL
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  school     AcademicSchool     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  department Department?        @relation(fields: [departmentId], references: [id])
+  versions   ProgrammeVersion[]
+  batches    Batch[]
+  students   Student[]
+}
+
+model ProgrammeVersion {
+  id          String   @id @default(uuid())
+  programmeId String
+  versionCode String
+  regulation  String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  programme Programme @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+
+  @@unique([programmeId, versionCode])
+}
+
+model Batch {
+  id          String   @id @default(uuid())
+  programmeId String
+  name        String
+  startYear   Int
+  createdAt   DateTime @default(now())
+
+  programme Programme @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+  students  Student[]
+
+  @@unique([programmeId, name])
+}
+
+model Student {
+  id                  String   @id @default(uuid())
+  enrollmentNumber    String   @unique
+  rollNumber          String?
+  fullName            String
+  fatherName          String?
+  motherName          String?
+  dob                 String?  // YYYY-MM-DD
+  gender              String?
+  verificationContact String?
+  verificationCode    String?
+  schoolId            String
+  departmentId        String?
+  programmeId         String
+  batchId             String?
+  semesterLabel       String   @default("Sem 1")
+  studentStatus       String   @default("ACTIVE")
+  version             Int      @default(1)
+  sourceImportBatchId String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  school        AcademicSchool            @relation(fields: [schoolId], references: [id])
+  department    Department?               @relation(fields: [departmentId], references: [id])
+  programme     Programme                 @relation(fields: [programmeId], references: [id])
+  batch         Batch?                    @relation(fields: [batchId], references: [id])
+  photos        StudentPhoto[]
+  registrations StudentExamRegistration[]
+  admitCards    AdmitCard[]
+
+  @@index([rollNumber])
+  @@index([schoolId, programmeId])
+  @@index([fullName])
+}
+
+model StudentPhoto {
+  id           String    @id @default(uuid())
+  studentId    String
+  storageKey   String    @unique
+  mimeType     String
+  width        Int
+  height       Int
+  sizeBytes    Int
+  sha256       String
+  status       String    @default("PENDING_REVIEW") // PENDING_REVIEW | APPROVED | REJECTED
+  uploadedBy   String
+  approvedById String?
+  approvedAt   DateTime?
+  rejectedNote String?
+  isCurrent    Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, isCurrent])
+  @@index([status])
+}
+
+model ExaminationCategory {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  sessions ExaminationSession[]
+}
+
+model ExaminationSession {
+  id                      String   @id @default(uuid())
+  code                    String   @unique
+  name                    String
+  academicYear            String
+  categoryId              String
+  semesterLabel           String?
+  startDate               String
+  endDate                 String
+  circularNumber          String?
+  status                  String   @default("DRAFT")
+  templateId              String?
+  signatoryId             String?
+  photoRequired           Boolean  @default(true)
+  allowStudentPhotoUpload Boolean  @default(true)
+  timetableVersion        Int      @default(1)
+  timetableApprovedAt     DateTime?
+  timetableApprovedBy     String?
+  version                 Int      @default(1)
+  notes                   String?
+  publishedAt             DateTime?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  category          ExaminationCategory       @relation(fields: [categoryId], references: [id])
+  template          AdmitCardTemplate?        @relation(fields: [templateId], references: [id])
+  signatory         SignatoryProfile?         @relation(fields: [signatoryId], references: [id])
+  registrations     StudentExamRegistration[]
+  admitCards        AdmitCard[]
+  generationJobs    GenerationJob[]
+  importBatches     ImportBatch[]
+  publicationEvents PublicationEvent[]
+
+  @@index([status])
+  @@index([categoryId])
+}
+
+model StudentExamRegistration {
+  id                    String   @id @default(uuid())
+  studentId             String
+  sessionId             String
+  rollNumber            String?
+  semesterLabel         String
+  eligibilityStatus     String   @default("PENDING") // ELIGIBLE | INELIGIBLE | PENDING | OVERRIDDEN
+  eligibilitySource     String   @default("IMPORT")
+  eligibilityReasonCode String?
+  version               Int      @default(1)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  student   Student                    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  session   ExaminationSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  papers    StudentPaperRegistration[]
+  overrides EligibilityOverride[]
+
+  @@unique([studentId, sessionId])
+  @@index([sessionId, eligibilityStatus])
+}
+
+model EligibilityOverride {
+  id             String   @id @default(uuid())
+  registrationId String
+  previousStatus String
+  newStatus      String
+  reasonCode     String
+  reason         String
+  approverId     String
+  approverName   String
+  createdAt      DateTime @default(now())
+
+  registration StudentExamRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId])
+}
+
+model StudentPaperRegistration {
+  id             String   @id @default(uuid())
+  registrationId String
+  paperCode      String
+  paperTitle     String
+  examDate       String   // YYYY-MM-DD
+  examDay        String?
+  startTime      String   // HH:mm
+  endTime        String   // HH:mm
+  paperType      String   @default("THEORY") // THEORY | PRACTICAL
+  venueRoom      String?
+  paperNote      String?
+  sourceRawJson  String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  registration StudentExamRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId])
+  @@index([paperCode])
+}
+
+model AdmitCardTemplate {
+  id           String    @id @default(uuid())
+  key          String    @unique // CTU_CLASSIC_UNIVERSITY etc.
+  name         String
+  description  String
+  version      Int       @default(1)
+  isDefault    Boolean   @default(false)
+  isApproved   Boolean   @default(false)
+  isLocked     Boolean   @default(false)
+  configJson   String    // accent color, orientation, showQr, headerTitle, subtitle
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions   ExaminationSession[]
+  admitCards AdmitCard[]
+}
+
+model ExaminationInstruction {
+  id           String    @id @default(uuid())
+  title        String?
+  body         String
+  language     String    @default("en")
+  displayOrder Int       @default(1)
+  scopeType    String    @default("GLOBAL") // GLOBAL | SESSION | CATEGORY | SCHOOL
+  sessionId    String?
+  categoryId   String?
+  schoolId     String?
+  isActive     Boolean   @default(true)
+  version      Int       @default(1)
+  approvedById String?
+  approvedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([scopeType, isActive])
+}
+
+model SignatoryProfile {
+  id                  String    @id @default(uuid())
+  name                String
+  designation         String
+  signatureStorageKey String?
+  sealStorageKey      String?
+  effectiveFrom       String?
+  effectiveTo         String?
+  isActive            Boolean   @default(true)
+  isApproved          Boolean   @default(false)
+  approvedById        String?
+  approvedAt          DateTime?
+  version             Int       @default(1)
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  sessions ExaminationSession[]
+}
+
+model AdmitCard {
+  id               String    @id @default(uuid())
+  studentId        String
+  sessionId        String
+  templateId       String
+  templateVersion  Int
+  sessionVersion   Int
+  studentVersion   Int
+  timetableVersion Int
+  currentVersion   Int       @default(1)
+  status           String    @default("DRAFT") // DRAFT | UNDER_REVIEW | APPROVED | PUBLISHED | SUSPENDED | REVOKED | SUPERSEDED
+  filename         String
+  pdfStorageKey    String?
+  qrToken          String    @unique
+  snapshotJson     String
+  generatedAt      DateTime?
+  approvedAt       DateTime?
+  approvedById     String?
+  publishedAt      DateTime?
+  publishedById    String?
+  revokedAt        DateTime?
+  revokedById      String?
+  revokedReason    String?
+  downloadCount    Int       @default(0)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  student  Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  session  ExaminationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  template AdmitCardTemplate  @relation(fields: [templateId], references: [id])
+  versions AdmitCardVersion[]
+
+  @@unique([studentId, sessionId, currentVersion])
+  @@index([sessionId, status])
+  @@index([qrToken])
+}
+
+model AdmitCardVersion {
+  id               String   @id @default(uuid())
+  admitCardId      String
+  versionNumber    Int
+  templateId       String
+  templateVersion  Int
+  sessionVersion   Int
+  studentVersion   Int
+  timetableVersion Int
+  filename         String
+  pdfStorageKey    String
+  snapshotJson     String
+  generatedById    String
+  createdAt        DateTime @default(now())
+
+  admitCard AdmitCard @relation(fields: [admitCardId], references: [id], onDelete: Cascade)
+
+  @@unique([admitCardId, versionNumber])
+}
+
+model GenerationJob {
+  id                String    @id @default(uuid())
+  sessionId         String
+  templateId        String
+  idempotencyKey    String?   @unique
+  filterJson        String
+  status            String    @default("QUEUED") // QUEUED | PROCESSING | COMPLETED | PARTIALLY_COMPLETED | FAILED | CANCELLED
+  totalItems        Int       @default(0)
+  processedItems    Int       @default(0)
+  successCount      Int       @default(0)
+  failedCount       Int       @default(0)
+  missingPhotoCount Int       @default(0)
+  blockedCount      Int       @default(0)
+  createdById       String
+  startedAt         DateTime?
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  session ExaminationSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  items   GenerationJobItem[]
+
+  @@index([sessionId, status])
+}
+
+model GenerationJobItem {
+  id            String   @id @default(uuid())
+  jobId         String
+  studentId     String
+  enrollmentNo  String
+  studentName   String
+  status        String   @default("QUEUED") // QUEUED | SUCCEEDED | FAILED | BLOCKED
+  errorCode     String?
+  errorMessage  String?
+  admitCardId   String?
+  filename      String?
+  attempts      Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  job GenerationJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, status])
+}
+
+model ImportBatch {
+  id              String    @id @default(uuid())
+  sessionId       String?
+  originalName    String
+  mimeType        String
+  sizeBytes       Int
+  storageKey      String
+  fileFormat      String    // XLSX | CSV
+  sheetsJson      String    // string[]
+  selectedSheet   String?
+  headersJson     String?   // string[]
+  fieldMappingJson String?
+  mode            String    @default("UPSERT_WITH_REVIEW")
+  status          String    @default("UPLOADED") // UPLOADED | PREVIEWED | COMMITTED | FAILED
+  summaryJson     String?
+  previewRowsJson String?
+  uploadedById    String
+  committedById   String?
+  committedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  session ExaminationSession? @relation(fields: [sessionId], references: [id])
+  issues  ImportRowIssue[]
+
+  @@index([sessionId])
+  @@index([status])
+}
+
+model ImportRowIssue {
+  id             String   @id @default(uuid())
+  batchId        String
+  rowNumber      Int
+  enrollmentNo   String?
+  studentName    String?
+  severity       String   // QUARANTINED | FLAGGED | WARNING
+  ruleCode       String
+  message        String
+  rawRowJson     String?
+  createdAt      DateTime @default(now())
+
+  batch ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([batchId, severity])
+}
+
+model PublicationEvent {
+  id          String   @id @default(uuid())
+  sessionId   String
+  admitCardId String?
+  eventType   String   // PUBLISHED | SUSPENDED | REVOKED | SUPERSEDED | APPROVED
+  reason      String?
+  actorId     String
+  actorName   String
+  createdAt   DateTime @default(now())
+
+  session ExaminationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actorName  String
+  actorRole  String
+  action     String
+  entityType String
+  entityId   String?
+  requestId  String?
+  ipAddress  String?
+  detailsJson String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([action])
+  @@index([createdAt])
+}
+
+model IntegrationConfiguration {
+  id           String    @id @default(uuid())
+  providerCode String    @unique // SMARTEXAM | UCANASSESS | UMS
+  displayName  String
+  mode         String    @default("MANUAL_IMPORT_FALLBACK") // MANUAL_IMPORT_FALLBACK | READONLY_SYNC | API_DISABLED
+  endpointUrl  String?
+  isEnabled    Boolean   @default(false)
+  lastSyncAt   DateTime?
+  lastStatus   String    @default("DISCONNECTED_PENDING_APPROVAL")
+  notes        String?
+  updatedAt    DateTime  @updatedAt
+
+  syncLogs IntegrationSyncLog[]
+}
+
+model IntegrationSyncLog {
+  id              String   @id @default(uuid())
+  integrationId   String
+  direction       String   @default("READ_ONLY")
+  status          String   // SUCCESS | BLOCKED | FAILED
+  recordsImported Int      @default(0)
+  message         String
+  triggeredById   String
+  createdAt       DateTime @default(now())
+
+  integration IntegrationConfiguration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
+}
+
+model SystemSetting {
+  key       String   @id
+  valueJson String
+  updatedAt DateTime @updatedAt
+}

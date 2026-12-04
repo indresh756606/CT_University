@@ -1,0 +1,103 @@
+export const ROLES = {
+  SUPER_ADMIN: 'SUPER_ADMIN',
+  COE_ADMIN: 'COE_ADMIN',
+  SCHOOL_COORDINATOR: 'SCHOOL_COORDINATOR',
+} as const;
+
+export type RoleCode = (typeof ROLES)[keyof typeof ROLES];
+
+export const PERMISSIONS = {
+  DASHBOARD_VIEW: 'dashboard:view',
+  ACADEMIC_READ: 'academic:read',
+  ACADEMIC_MANAGE: 'academic:manage',
+  SESSION_READ: 'session:read',
+  SESSION_CREATE: 'session:create',
+  SESSION_UPDATE: 'session:update',
+  SESSION_APPROVE: 'session:approve',
+  SESSION_PUBLISH: 'session:publish',
+  IMPORT_UPLOAD: 'import:upload',
+  IMPORT_COMMIT: 'import:commit',
+  STUDENT_READ: 'student:read',
+  STUDENT_WRITE: 'student:write',
+  ELIGIBILITY_OVERRIDE: 'eligibility:override',
+  PHOTO_READ: 'photo:read',
+  PHOTO_UPLOAD: 'photo:upload',
+  PHOTO_APPROVE: 'photo:approve',
+  TIMETABLE_READ: 'timetable:read',
+  TIMETABLE_WRITE: 'timetable:write',
+  TIMETABLE_APPROVE: 'timetable:approve',
+  TEMPLATE_READ: 'template:read',
+  TEMPLATE_MANAGE: 'template:manage',
+  TEMPLATE_APPROVE: 'template:approve',
+  INSTRUCTION_MANAGE: 'instruction:manage',
+  SIGNATORY_MANAGE: 'signatory:manage',
+  GENERATION_CREATE: 'generation:create',
+  GENERATION_READ: 'generation:read',
+  ADMIT_CARD_READ: 'admit_card:read',
+  ADMIT_CARD_APPROVE: 'admit_card:approve',
+  ADMIT_CARD_PUBLISH: 'admit_card:publish',
+  ADMIT_CARD_REVOKE: 'admit_card:revoke',
+  USER_MANAGE: 'user:manage',
+  INTEGRATION_MANAGE: 'integration:manage',
+  AUDIT_READ: 'audit:read',
+  SETTINGS_MANAGE: 'settings:manage',
+} as const;
+
+export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+
+export const ROLE_PERMISSION_MATRIX: Record<RoleCode, readonly Permission[]> = {
+  SUPER_ADMIN: Object.values(PERMISSIONS),
+  COE_ADMIN: [
+    PERMISSIONS.DASHBOARD_VIEW,
+    PERMISSIONS.ACADEMIC_READ,
+    PERMISSIONS.ACADEMIC_MANAGE,
+    PERMISSIONS.SESSION_READ,
+    PERMISSIONS.SESSION_CREATE,
+    PERMISSIONS.SESSION_UPDATE,
+    PERMISSIONS.SESSION_APPROVE,
+    PERMISSIONS.SESSION_PUBLISH,
+    PERMISSIONS.IMPORT_UPLOAD,
+    PERMISSIONS.IMPORT_COMMIT,
+    PERMISSIONS.STUDENT_READ,
+    PERMISSIONS.STUDENT_WRITE,
+    PERMISSIONS.ELIGIBILITY_OVERRIDE,
+    PERMISSIONS.PHOTO_READ,
+    PERMISSIONS.PHOTO_UPLOAD,
+    PERMISSIONS.PHOTO_APPROVE,
+    PERMISSIONS.TIMETABLE_READ,
+    PERMISSIONS.TIMETABLE_WRITE,
+    PERMISSIONS.TIMETABLE_APPROVE,
+    PERMISSIONS.TEMPLATE_READ,
+    PERMISSIONS.TEMPLATE_MANAGE,
+    PERMISSIONS.TEMPLATE_APPROVE,
+    PERMISSIONS.INSTRUCTION_MANAGE,
+    PERMISSIONS.SIGNATORY_MANAGE,
+    PERMISSIONS.GENERATION_CREATE,
+    PERMISSIONS.GENERATION_READ,
+    PERMISSIONS.ADMIT_CARD_READ,
+    PERMISSIONS.ADMIT_CARD_APPROVE,
+    PERMISSIONS.ADMIT_CARD_PUBLISH,
+    PERMISSIONS.ADMIT_CARD_REVOKE,
+    PERMISSIONS.AUDIT_READ,
+  ],
+  SCHOOL_COORDINATOR: [
+    PERMISSIONS.DASHBOARD_VIEW,
+    PERMISSIONS.ACADEMIC_READ,
+    PERMISSIONS.SESSION_READ,
+    PERMISSIONS.IMPORT_UPLOAD,
+    PERMISSIONS.STUDENT_READ,
+    PERMISSIONS.PHOTO_READ,
+    PERMISSIONS.PHOTO_UPLOAD,
+    PERMISSIONS.TIMETABLE_READ,
+    PERMISSIONS.TIMETABLE_WRITE,
+    PERMISSIONS.TEMPLATE_READ,
+    PERMISSIONS.GENERATION_READ,
+    PERMISSIONS.ADMIT_CARD_READ,
+  ],
+};
+
+export function hasPermission(role: string, permission: Permission): boolean {
+  const perms = ROLE_PERMISSION_MATRIX[role as RoleCode];
+  if (!perms) return false;
+  return perms.includes(permission);
+}
